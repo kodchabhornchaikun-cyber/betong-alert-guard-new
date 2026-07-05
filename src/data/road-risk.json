@@ -1,0 +1,5 @@
+{
+  "_comment": "Placeholder — empty until the real Earth Engine export exists. Replace this whole file with scripts/gee/gee_editor output ('betong_road_risk_100m_buffer.geojson' from Google Drive, section 19) once trained on a real landslide inventory. See src/lib/road-risk.ts for how this file is consumed and src/data/README.md for the exact steps.",
+  "type": "FeatureCollection",
+  "features": []
+}

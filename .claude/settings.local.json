@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(netstat -ano)",
+      "mcp__1d0c552e-6930-4b12-a69b-acbe70b19c02__list_projects",
+      "mcp__1d0c552e-6930-4b12-a69b-acbe70b19c02__list_tables",
+      "mcp__1d0c552e-6930-4b12-a69b-acbe70b19c02__get_project_url",
+      "mcp__1d0c552e-6930-4b12-a69b-acbe70b19c02__get_publishable_keys",
+      "mcp__1d0c552e-6930-4b12-a69b-acbe70b19c02__list_edge_functions",
+      "Bash(npm view *)",
+      "Bash(mkdir -p C:/Users/andam/AppData/Local/Temp/claude/C--Users-andam-Downloads-betong-alert-guard-main/ad3e891c-6ca6-4994-ab52-85ff71446476/scratchpad/richmenu)",
+      "Bash(npm init *)",
+      "Bash(npm install *)",
+      "Bash(curl -s --max-time 10 \"https://api.open-meteo.com/v1/forecast?latitude=5.7745&longitude=101.0721&hourly=precipitation&past_days=1&forecast_days=1&timezone=Asia%2FBangkok\")",
+      "Bash(curl -s --max-time 10 \"https://api.open-meteo.com/v1/forecast?latitude=5.7745&longitude=101.0721&hourly=precipitation&past_hours=24&forecast_days=0&timezone=Asia%2FBangkok\")",
+      "Bash(curl -s --max-time 10 \"https://api.open-meteo.com/v1/elevation?latitude=5.7745,5.7754,5.7736,5.7745,5.7745&longitude=101.0721,101.0721,101.0721,101.0730,101.0712\")",
+      "Bash(curl -s --max-time 15 \"https://api.open-meteo.com/v1/forecast?latitude=5.7745,5.8462,5.9012&longitude=101.0721,101.1234,101.1567&hourly=precipitation&past_hours=24&forecast_hours=1&timezone=Asia%2FBangkok\")",
+      "mcp__1d0c552e-6930-4b12-a69b-acbe70b19c02__execute_sql",
+      "Bash(node render.mjs)",
+      "Bash(node \"C:\\\\Users\\\\andam\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-andam-Downloads-betong-alert-guard-main\\\\de0ba6f3-c2a4-4940-b1be-ebd6ca6c5bc5\\\\scratchpad\\\\fetch-real-data.mjs\")",
+      "mcp__1d0c552e-6930-4b12-a69b-acbe70b19c02__get_advisors",
+      "Bash(npx tsc *)",
+      "Bash(node -e \"new Function\\(require\\('fs'\\).readFileSync\\('supabase/functions/line-webhook/index.ts','utf8'\\).replace\\(/Deno\\\\.env/g,'process.env'\\).replace\\(/Deno\\\\.serve/g,'\\(\\(\\)=>{}\\)'\\)\\)\")"
+    ]
+  }
+}

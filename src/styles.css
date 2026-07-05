@@ -1,0 +1,136 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --font-sans: "Noto Sans Thai", "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Noto Sans Thai", "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-safe: var(--safe);
+  --color-watch: var(--watch);
+  --color-warning: var(--warning);
+  --color-critical: var(--critical);
+  --color-safe-foreground: oklch(0.98 0 0);
+  --color-watch-foreground: oklch(0.2 0 0);
+  --color-warning-foreground: oklch(0.98 0 0);
+  --color-critical-foreground: oklch(0.98 0 0);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+}
+
+:root {
+  --radius: 0.625rem;
+  /* Government / GIS palette — deep teal primary */
+  --background: oklch(0.99 0.005 200);
+  --foreground: oklch(0.18 0.03 240);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.03 240);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.03 240);
+  --primary: oklch(0.42 0.09 210);
+  --primary-foreground: oklch(0.99 0.005 200);
+  --secondary: oklch(0.95 0.01 220);
+  --secondary-foreground: oklch(0.25 0.04 230);
+  --muted: oklch(0.96 0.008 220);
+  --muted-foreground: oklch(0.48 0.02 230);
+  --accent: oklch(0.68 0.14 200);
+  --accent-foreground: oklch(0.99 0.005 200);
+  --destructive: oklch(0.58 0.24 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.9 0.01 230);
+  --input: oklch(0.9 0.01 230);
+  --ring: oklch(0.42 0.09 210);
+
+  --safe: oklch(0.62 0.16 145);
+  --watch: oklch(0.82 0.17 90);
+  --warning: oklch(0.72 0.18 55);
+  --critical: oklch(0.58 0.24 27);
+
+  --sidebar: oklch(0.22 0.04 240);
+  --sidebar-foreground: oklch(0.95 0.01 220);
+  --sidebar-border: oklch(0.3 0.04 240);
+
+  --gradient-hero: linear-gradient(135deg, oklch(0.32 0.07 220), oklch(0.48 0.12 200));
+  --shadow-elegant: 0 10px 40px -12px color-mix(in oklab, var(--primary) 35%, transparent);
+}
+
+.dark {
+  --background: oklch(0.15 0.02 240);
+  --foreground: oklch(0.96 0.008 220);
+  --card: oklch(0.2 0.03 240);
+  --card-foreground: oklch(0.96 0.008 220);
+  --popover: oklch(0.2 0.03 240);
+  --popover-foreground: oklch(0.96 0.008 220);
+  --primary: oklch(0.72 0.12 200);
+  --primary-foreground: oklch(0.15 0.02 240);
+  --secondary: oklch(0.28 0.03 240);
+  --secondary-foreground: oklch(0.96 0.008 220);
+  --muted: oklch(0.25 0.03 240);
+  --muted-foreground: oklch(0.7 0.02 230);
+  --accent: oklch(0.55 0.15 200);
+  --accent-foreground: oklch(0.98 0 0);
+  --destructive: oklch(0.65 0.22 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.72 0.12 200);
+
+  --safe: oklch(0.68 0.17 145);
+  --watch: oklch(0.85 0.17 90);
+  --warning: oklch(0.72 0.18 55);
+  --critical: oklch(0.65 0.24 27);
+
+  --sidebar: oklch(0.13 0.02 240);
+  --sidebar-foreground: oklch(0.96 0.008 220);
+  --sidebar-border: oklch(1 0 0 / 10%);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Leaflet styles (loaded via <link> in root; keep marker overrides here) */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-muted);
+}
+.risk-marker {
+  border-radius: 9999px;
+  border: 3px solid white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}

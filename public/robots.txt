@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /monitoring
+Disallow: /history
+Disallow: /reports
+Disallow: /line-oa
+Disallow: /admin
+Disallow: /login

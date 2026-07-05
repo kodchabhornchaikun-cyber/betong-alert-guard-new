@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบเตือนภัยดินถล่ม — อำเภอเบตง</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --primary: #1e4d7b;
+  --primary-light: #dbeafe;
+  --safe: #16a34a;
+  --watch: #ca8a04;
+  --warning: #ea580c;
+  --critical: #dc2626;
+  --sidebar-bg: #1a2f4a;
+  --sidebar-text: #e2e8f0;
+  --sidebar-hover: #243d5c;
+  --sidebar-active: #2e5480;
+}
+body { font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; min-height: 100vh; }
+
+/* ─── LAYOUT ─── */
+.app-shell { display: flex; height: 100vh; overflow: hidden; }
+.sidebar {
+  width: 220px; flex-shrink: 0;
+  background: var(--sidebar-bg); color: var(--sidebar-text);
+  display: flex; flex-direction: column; overflow-y: auto;
+}
+.sidebar-logo {
+  padding: 18px 16px 14px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.sidebar-logo .name { font-size: 13px; font-weight: 700; color: #fff; }
+.sidebar-logo .sub { font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 2px; }
+.nav-section { padding: 10px 0 4px; }
+.nav-label { font-size: 10px; color: rgba(255,255,255,0.35); padding: 0 14px 4px; text-transform: uppercase; letter-spacing: 0.7px; }
+.nav-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 14px; font-size: 13px; cursor: pointer;
+  color: rgba(255,255,255,0.7); transition: all .15s;
+  border-left: 3px solid transparent;
+}
+.nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+.nav-item.active { background: var(--sidebar-active); color: #fff; border-left-color: #60a5fa; }
+.nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+.main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.topbar {
+  background: var(--card); border-bottom: 1px solid var(--border);
+  padding: 12px 24px; display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.topbar-title { font-size: 17px; font-weight: 700; color: var(--text); }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.status-dot { width: 8px; height: 8px; background: var(--safe); border-radius: 50%; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.status-text { font-size: 12px; color: var(--muted); }
+.content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+/* ─── PUBLIC NAVBAR ─── */
+.public-nav {
+  background: var(--primary); color: #fff;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 24px; height: 56px; flex-shrink: 0;
+}
+.public-nav .logo { font-size: 15px; font-weight: 700; }
+.pub-links { display: flex; gap: 4px; }
+.pub-link {
+  padding: 6px 12px; font-size: 13px; border-radius: 6px;
+  color: rgba(255,255,255,0.8); cursor: pointer; transition: all .15s;
+}
+.pub-link:hover, .pub-link.active { background: rgba(255,255,255,0.15); color: #fff; }
+.pub-content { flex: 1; overflow-y: auto; }
+
+/* ─── PAGES ─── */
+.page { display: none; }
+.page.active { display: flex; flex-direction: column; height: 100%; }
+
+/* ─── CARDS ─── */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.card-title { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
+
+/* ─── KPI GRID ─── */
+.kpi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 16px; }
+.kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.kpi-label { font-size: 11px; color: var(--muted); }
+.kpi-val { font-size: 26px; font-weight: 700; line-height: 1.1; margin: 4px 0; }
+.kpi-sub { font-size: 11px; color: var(--muted); }
+
+/* ─── RISK BADGE ─── */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.badge-safe { background: #dcfce7; color: #15803d; }
+.badge-watch { background: #fef9c3; color: #a16207; }
+.badge-warning { background: #ffedd5; color: #c2410c; }
+.badge-critical { background: #fee2e2; color: #b91c1c; }
+
+/* ─── TABLE ─── */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { background: #f8fafc; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #f8fafc; }
+
+/* ─── HERO ─── */
+.hero {
+  background: linear-gradient(135deg, #1a3050 0%, #1e5a7a 100%);
+  color: #fff; padding: 48px 32px;
+}
+.hero h1 { font-size: 28px; font-weight: 700; line-height: 1.3; }
+.hero p { font-size: 14px; opacity: .8; margin-top: 10px; max-width: 560px; line-height: 1.7; }
+.hero-btns { display: flex; gap: 10px; margin-top: 20px; }
+.btn-primary {
+  background: #fff; color: var(--primary);
+  border: none; padding: 9px 18px; border-radius: 8px;
+  font-family: 'Sarabun',sans-serif; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all .15s;
+}
+.btn-primary:hover { background: #f0f9ff; }
+.btn-outline {
+  background: rgba(255,255,255,0.1); color: #fff;
+  border: 1px solid rgba(255,255,255,0.3); padding: 9px 18px; border-radius: 8px;
+  font-family: 'Sarabun',sans-serif; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all .15s;
+}
+.btn-outline:hover { background: rgba(255,255,255,0.2); }
+
+/* ─── MAP ─── */
+#map-home, #map-full { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+#map-home { height: 420px; }
+#map-full { height: calc(100vh - 160px); }
+
+/* ─── STAT CHIP ─── */
+.stat-chip { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 14px 18px; }
+.stat-chip .num { font-size: 28px; font-weight: 700; }
+.stat-chip .lbl { font-size: 11px; opacity: .7; margin-top: 2px; }
+.stat-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; padding: 0 32px; margin-top: -28px; margin-bottom: 24px; position: relative; z-index: 1; }
+
+/* ─── LOCATION CARD ─── */
+.loc-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.loc-card .loc-name { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.loc-card .loc-sub { font-size: 11px; color: var(--muted); }
+.loc-card .loc-score { font-size: 30px; font-weight: 700; margin: 8px 0 4px; }
+.loc-card .loc-meta { font-size: 11px; color: var(--muted); display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 8px; }
+
+/* ─── HOW IT WORKS ─── */
+.how-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+.how-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.how-icon { font-size: 22px; margin-bottom: 8px; }
+.how-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.how-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+/* ─── SECTION ─── */
+.section { padding: 28px 32px; }
+.section-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+.section-sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+
+/* ─── EMERGENCY ─── */
+.emergency-box { background: #fff5f5; border: 1px solid #fecaca; border-radius: 12px; padding: 28px; text-align: center; }
+.emergency-box h2 { font-size: 18px; font-weight: 700; margin: 12px 0 6px; }
+.emergency-box p { font-size: 13px; color: var(--muted); }
+.pill-row { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+.pill { background: #fff; border: 1px solid #fecaca; border-radius: 24px; padding: 8px 18px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.pill .num { font-size: 15px; font-weight: 700; color: var(--critical); }
+
+/* ─── WARNING CARDS ─── */
+.warn-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 10px; }
+.warn-card.critical { border-left: 4px solid var(--critical); }
+.warn-card.warning { border-left: 4px solid var(--warning); }
+.warn-metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; }
+.metric-label { color: var(--muted); }
+.metric-val { font-weight: 600; margin-top: 2px; }
+
+/* ─── LINE OA ─── */
+.slider-wrap { padding: 4px 0; }
+input[type=range] { width: 100%; accent-color: var(--primary); }
+.mock-msg { background: #f0fff4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 14px; font-size: 12px; white-space: pre-wrap; font-family: 'Sarabun', monospace; line-height: 1.8; }
+
+/* ─── SAFETY ─── */
+.safety-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 12px; }
+.safety-card h3 { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.safety-card ul { padding-left: 20px; }
+.safety-card li { font-size: 13px; color: var(--muted); margin-bottom: 6px; line-height: 1.6; }
+
+/* ─── ABOUT ─── */
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.about-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.about-icon { font-size: 20px; width: 36px; height: 36px; background: var(--primary-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.about-card h4 { font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+.about-card p { font-size: 12px; color: var(--muted); }
+
+/* ─── ADMIN ─── */
+.toggle-switch { position: relative; width: 44px; height: 24px; }
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-slider { position: absolute; inset: 0; background: #cbd5e1; border-radius: 24px; cursor: pointer; transition: .2s; }
+.toggle-slider:before { content: ''; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: white; border-radius: 50%; transition: .2s; }
+input:checked + .toggle-slider { background: var(--primary); }
+input:checked + .toggle-slider:before { transform: translateX(20px); }
+
+.form-label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; display: block; }
+.form-input { width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-family: 'Sarabun',sans-serif; font-size: 13px; outline: none; }
+.form-input:focus { border-color: var(--primary); }
+.form-select { width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-family: 'Sarabun',sans-serif; font-size: 13px; background: var(--card); outline: none; }
+
+.btn { padding: 8px 16px; border-radius: 8px; font-family: 'Sarabun',sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all .15s; }
+.btn-blue { background: var(--primary); color: white; }
+.btn-blue:hover { background: #1a4268; }
+.btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.btn-ghost:hover { background: var(--bg); }
+
+/* ─── TOAST ─── */
+.toast {
+  position: fixed; bottom: 20px; right: 20px;
+  background: #0f172a; color: white;
+  padding: 10px 18px; border-radius: 8px;
+  font-size: 13px; opacity: 0; transition: opacity .3s;
+  z-index: 9999;
+}
+.toast.show { opacity: 1; }
+
+/* ─── FOOTER ─── */
+.pub-footer { background: #0f172a; color: rgba(255,255,255,0.5); padding: 20px 32px; font-size: 12px; text-align: center; }
+
+/* ─── CHART CONTAINERS ─── */
+.chart-wrap { position: relative; height: 250px; }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ══════════════════════════════
+     PUBLIC APP (หน้าประชาชน)
+═══════════════════════════════ -->
+<div class="page active" id="page-home">
+  <div class="app-shell" style="flex-direction:column; height:100vh;">
+    <nav class="public-nav">
+      <div class="logo">🛡️ ระบบเตือนภัยเบตง</div>
+      <div class="pub-links">
+        <div class="pub-link active" onclick="showPublicPage('home')">หน้าหลัก</div>
+        <div class="pub-link" onclick="showPublicPage('warnings')">คำเตือน</div>
+        <div class="pub-link" onclick="showPublicPage('safety')">คู่มือความปลอดภัย</div>
+        <div class="pub-link" onclick="showPublicPage('about')">เกี่ยวกับ</div>
+        <div class="pub-link" onclick="showPage('dashboard')" style="background:rgba(255,255,255,0.15);color:#fff">เจ้าหน้าที่ →</div>
+      </div>
+    </nav>
+
+    <div class="pub-content" id="pub-home">
+      <!-- HERO -->
+      <div class="hero">
+        <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:20px;padding:4px 12px;font-size:11px;margin-bottom:12px;">
+          🛰️ ระบบราชการ · ข้อมูลดาวเทียมและ AI
+        </div>
+        <h1>ระบบเตือนภัยดินถล่มด้วยปัญญาประดิษฐ์<br><span style="opacity:.8">อำเภอเบตง จังหวัดยะลา</span></h1>
+        <p>ติดตามความเสี่ยงดินถล่มแบบเรียลไทม์ด้วยข้อมูลจากดาวเทียม Sentinel-1 / Sentinel-2 และแบบจำลอง AI เพื่อแจ้งเตือนล่วงหน้าและปกป้องชีวิตประชาชนในพื้นที่เสี่ยงภัย</p>
+        <div class="hero-btns">
+          <button class="btn-primary" onclick="showPublicPage('map')">🗺️ ดูแผนที่ความเสี่ยง</button>
+          <button class="btn-outline" onclick="showPublicPage('warnings')">คำเตือนล่าสุด →</button>
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="stat-row">
+        <div class="card" style="text-align:center">
+          <div style="font-size:11px;color:var(--muted)">พื้นที่เฝ้าระวังทั้งหมด</div>
+          <div style="font-size:28px;font-weight:700;color:var(--primary)">8</div>
+          <div style="font-size:11px;color:var(--muted)">จุดตรวจ</div>
+        </div>
+        <div class="card" style="text-align:center">
+          <div style="font-size:11px;color:var(--muted)">พื้นที่วิกฤต</div>
+          <div style="font-size:28px;font-weight:700;color:var(--critical)">1</div>
+          <div style="font-size:11px;color:var(--muted)">ต้องอพยพทันที</div>
+        </div>
+        <div class="card" style="text-align:center">
+          <div style="font-size:11px;color:var(--muted)">พื้นที่เตือนภัย</div>
+          <div style="font-size:28px;font-weight:700;color:var(--warning)">2</div>
+          <div style="font-size:11px;color:var(--muted)">เฝ้าระวังใกล้ชิด</div>
+        </div>
+        <div class="card" style="text-align:center">
+          <div style="font-size:11px;color:var(--muted)">พื้นที่ปลอดภัย</div>
+          <div style="font-size:28px;font-weight:700;color:var(--safe)">5</div>
+          <div style="font-size:11px;color:var(--muted)">สถานะปกติ</div>
+        </div>
+      </div>
+
+      <!-- MAP PREVIEW -->
+      <div class="section">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px">
+          <div>
+            <div class="section-title">แผนที่ความเสี่ยงเรียลไทม์</div>
+            <div style="font-size:12px;color:var(--muted)">ข้อมูลจากดาวเทียมและ AI อัปเดตทุก 15 นาที</div>
+          </div>
+          <button class="btn btn-ghost" onclick="showPublicPage('map')">เปิดแผนที่เต็ม →</button>
+        </div>
+        <div id="map-home"></div>
+      </div>
+
+      <!-- TOP RISK -->
+      <div class="section" style="padding-top:0">
+        <div class="section-title">พื้นที่ที่มีความเสี่ยงสูงสุดขณะนี้</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:14px">เรียงตามคะแนนความเสี่ยงจากมากไปน้อย</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+          <div class="loc-card">
+            <span class="badge badge-critical">🔴 วิกฤต</span>
+            <div class="loc-name">หมู่บ้านปิยะมิตร 1</div>
+            <div class="loc-sub">ตำบลตาเนาะแมเราะ</div>
+            <div class="loc-score" style="color:var(--critical)">82</div>
+            <div style="font-size:11px;color:var(--muted)">/ 100 คะแนน</div>
+            <div class="loc-meta">
+              <div>ฝน 24 ชม.: <b>145 มม.</b></div>
+              <div>ความชื้นดิน: <b>78%</b></div>
+            </div>
+          </div>
+          <div class="loc-card">
+            <span class="badge badge-warning">🟠 เตือนภัย</span>
+            <div class="loc-name">จุดชมวิวทะเลหมอก</div>
+            <div class="loc-sub">ตำบลอัยเยอร์เวง</div>
+            <div class="loc-score" style="color:var(--warning)">71</div>
+            <div style="font-size:11px;color:var(--muted)">/ 100 คะแนน</div>
+            <div class="loc-meta">
+              <div>ฝน 24 ชม.: <b>112 มม.</b></div>
+              <div>ความชื้นดิน: <b>71%</b></div>
+            </div>
+          </div>
+          <div class="loc-card">
+            <span class="badge badge-warning">🟠 เตือนภัย</span>
+            <div class="loc-name">บ้านกม.32 เบตง-ยะลา</div>
+            <div class="loc-sub">ตำบลอัยเยอร์เวง</div>
+            <div class="loc-score" style="color:var(--warning)">68</div>
+            <div style="font-size:11px;color:var(--muted)">/ 100 คะแนน</div>
+            <div class="loc-meta">
+              <div>ฝน 24 ชม.: <b>98 มม.</b></div>
+              <div>ความชื้นดิน: <b>66%</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HOW IT WORKS -->
+      <div style="background:#f1f5f9;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+        <div class="section">
+          <div class="section-title">ระบบทำงานอย่างไร</div>
+          <div class="section-sub">4 ขั้นตอนจากดาวเทียมสู่การแจ้งเตือน</div>
+          <div class="how-grid">
+            <div class="how-card"><div class="how-icon">🛰️</div><div class="how-title">1. รับข้อมูลดาวเทียม</div><div class="how-desc">Sentinel-1, Sentinel-2, DEM และข้อมูลฝนแบบอัตโนมัติ</div></div>
+            <div class="how-card"><div class="how-icon">🧠</div><div class="how-title">2. วิเคราะห์ด้วย AI</div><div class="how-desc">แบบจำลองคำนวณคะแนนความเสี่ยง 0–100 แบบเรียลไทม์</div></div>
+            <div class="how-card"><div class="how-icon">⚠️</div><div class="how-title">3. ประเมินระดับเตือนภัย</div><div class="how-desc">แบ่งเป็น ปลอดภัย / เฝ้าระวัง / เตือนภัย / วิกฤต</div></div>
+            <div class="how-card"><div class="how-icon">🔔</div><div class="how-title">4. แจ้งเตือนอัตโนมัติ</div><div class="how-desc">ส่งผ่าน LINE Official Account และเผยแพร่บนเว็บ</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EMERGENCY -->
+      <div class="section">
+        <div class="emergency-box">
+          <div style="font-size:28px">📞</div>
+          <h2>พบเหตุฉุกเฉิน โทรทันที</h2>
+          <p>หากพบสัญญาณดินถล่ม เช่น เสียงดังผิดปกติ น้ำขุ่นข้น หรือรอยแตกร้าวบนพื้นดิน</p>
+          <div class="pill-row">
+            <div class="pill"><span>สายด่วนสาธารณภัย</span><span class="num">1784</span></div>
+            <div class="pill"><span>ปภ. เบตง</span><span class="num">073-234567</span></div>
+            <div class="pill"><span>เหตุด่วน</span><span class="num">191</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pub-footer">© 2569 ระบบเตือนภัยดินถล่มอำเภอเบตง จังหวัดยะลา · ข้อมูล Sentinel-1/2 ESA · AI โดยทีมวิจัยโครงการ</div>
+    </div>
+
+    <!-- SUB PAGES (warnings, map, safety, about) -->
+    <div class="pub-content" id="pub-warnings" style="display:none">
+      <div style="max-width:860px;margin:0 auto;padding:28px 24px">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
+          <div style="width:40px;height:40px;background:#fff7ed;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px">⚠️</div>
+          <div><h1 style="font-size:22px;font-weight:700">คำเตือนภัยล่าสุด</h1><p style="font-size:12px;color:var(--muted)">พื้นที่ที่มีความเสี่ยงระดับเตือนภัยขึ้นไป ต้องเฝ้าระวังหรืออพยพตามคำแนะนำ</p></div>
+        </div>
+
+        <h2 style="font-size:15px;font-weight:700;margin-bottom:12px">พื้นที่เสี่ยงภัยขณะนี้ (3)</h2>
+
+        <div class="warn-card critical">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div><span class="badge badge-critical">🔴 วิกฤต</span><div style="font-size:16px;font-weight:700;margin-top:6px">หมู่บ้านปิยะมิตร 1</div><div style="font-size:12px;color:var(--muted)">ตำบลตาเนาะแมเราะ</div></div>
+            <div style="text-align:right"><div style="font-size:11px;color:var(--muted)">คะแนนความเสี่ยง</div><div style="font-size:32px;font-weight:700">82</div></div>
+          </div>
+          <div class="warn-metrics">
+            <div><div class="metric-label">ปริมาณฝน 24 ชม.</div><div class="metric-val">145 มม.</div></div>
+            <div><div class="metric-label">ความชื้นดิน</div><div class="metric-val">78%</div></div>
+            <div><div class="metric-label">ความชัน</div><div class="metric-val">34°</div></div>
+            <div><div class="metric-label">ความเชื่อมั่น AI</div><div class="metric-val">92%</div></div>
+          </div>
+        </div>
+
+        <div class="warn-card warning">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div><span class="badge badge-warning">🟠 เตือนภัย</span><div style="font-size:16px;font-weight:700;margin-top:6px">จุดชมวิวทะเลหมอกอัยเยอร์เวง</div><div style="font-size:12px;color:var(--muted)">ตำบลอัยเยอร์เวง</div></div>
+            <div style="text-align:right"><div style="font-size:11px;color:var(--muted)">คะแนนความเสี่ยง</div><div style="font-size:32px;font-weight:700">71</div></div>
+          </div>
+          <div class="warn-metrics">
+            <div><div class="metric-label">ปริมาณฝน 24 ชม.</div><div class="metric-val">112 มม.</div></div>
+            <div><div class="metric-label">ความชื้นดิน</div><div class="metric-val">71%</div></div>
+            <div><div class="metric-label">ความชัน</div><div class="metric-val">31°</div></div>
+            <div><div class="metric-label">ความเชื่อมั่น AI</div><div class="metric-val">90%</div></div>
+          </div>
+        </div>
+
+        <div class="warn-card warning">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div><span class="badge badge-warning">🟠 เตือนภัย</span><div style="font-size:16px;font-weight:700;margin-top:6px">บ้านกม.32 ถนนสายเบตง-ยะลา</div><div style="font-size:12px;color:var(--muted)">ตำบลอัยเยอร์เวง</div></div>
+            <div style="text-align:right"><div style="font-size:11px;color:var(--muted)">คะแนนความเสี่ยง</div><div style="font-size:32px;font-weight:700">68</div></div>
+          </div>
+          <div class="warn-metrics">
+            <div><div class="metric-label">ปริมาณฝน 24 ชม.</div><div class="metric-val">98 มม.</div></div>
+            <div><div class="metric-label">ความชื้นดิน</div><div class="metric-val">66%</div></div>
+            <div><div class="metric-label">ความชัน</div><div class="metric-val">28°</div></div>
+            <div><div class="metric-label">ความเชื่อมั่น AI</div><div class="metric-val">88%</div></div>
+          </div>
+        </div>
+
+        <h2 style="font-size:15px;font-weight:700;margin:20px 0 12px">ประวัติการแจ้งเตือน</h2>
+        <div class="card" style="padding:0;overflow:hidden">
+          <table>
+            <thead><tr><th>รหัส</th><th>สถานที่</th><th>ระดับ</th><th>คะแนน</th><th>เวลา</th></tr></thead>
+            <tbody>
+              <tr><td style="font-family:monospace;font-size:11px">ALT-2026-0142</td><td>หมู่บ้านปิยะมิตร 1</td><td><span class="badge badge-critical">วิกฤต</span></td><td style="font-weight:700">82</td><td style="font-size:12px;color:var(--muted)">4 ก.ค. 2569 14:48 น.</td></tr>
+              <tr><td style="font-family:monospace;font-size:11px">ALT-2026-0141</td><td>จุดชมวิวทะเลหมอก</td><td><span class="badge badge-warning">เตือนภัย</span></td><td style="font-weight:700">71</td><td style="font-size:12px;color:var(--muted)">4 ก.ค. 2569 14:42 น.</td></tr>
+              <tr><td style="font-family:monospace;font-size:11px">ALT-2026-0140</td><td>บ้านกม.32</td><td><span class="badge badge-warning">เตือนภัย</span></td><td style="font-weight:700">68</td><td style="font-size:12px;color:var(--muted)">4 ก.ค. 2569 14:35 น.</td></tr>
+              <tr><td style="font-family:monospace;font-size:11px">ALT-2026-0139</td><td>น้ำตกเฉลิมพระเกียรติ</td><td><span class="badge badge-watch">เฝ้าระวัง</span></td><td style="font-weight:700">58</td><td style="font-size:12px;color:var(--muted)">4 ก.ค. 2569 14:38 น.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="pub-content" id="pub-map" style="display:none">
+      <div style="padding:16px 24px">
+        <div style="font-size:16px;font-weight:700;margin-bottom:12px">แผนที่ความเสี่ยงดินถล่ม — อำเภอเบตง</div>
+        <div id="map-full"></div>
+      </div>
+    </div>
+
+    <div class="pub-content" id="pub-safety" style="display:none">
+      <div style="max-width:760px;margin:0 auto;padding:28px 24px">
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:20px">
+          <div style="width:40px;height:40px;background:#dcfce7;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px">🛡️</div>
+          <div><h1 style="font-size:22px;font-weight:700">คู่มือความปลอดภัยจากดินถล่ม</h1><p style="font-size:12px;color:var(--muted)">แนวทางปฏิบัติสำหรับประชาชนในพื้นที่เสี่ยงภัย</p></div>
+        </div>
+        <div class="safety-card"><h3>⚠️ สัญญาณเตือนภัยดินถล่ม</h3><ul><li>เสียงดังผิดปกติจากเนินเขา เช่น เสียงต้นไม้แตกหัก หินร่วง</li><li>น้ำในลำธารเปลี่ยนเป็นสีขุ่นข้นอย่างรวดเร็ว</li><li>พบรอยแตกร้าวบนพื้นดิน ถนน หรือกำแพงบ้าน</li><li>น้ำผุดขึ้นจากพื้นดินในบริเวณที่ไม่เคยมี</li><li>ต้นไม้เอียงผิดปกติ เสาไฟฟ้าเอน</li></ul></div>
+        <div class="safety-card"><h3>🏠 การเตรียมพร้อมก่อนเกิดเหตุ</h3><ul><li>ศึกษาแผนที่พื้นที่เสี่ยงภัยของหมู่บ้าน</li><li>จัดเตรียมกระเป๋าฉุกเฉิน (ยา, น้ำ, อาหารแห้ง, ไฟฉาย)</li><li>วางแผนเส้นทางอพยพและจุดรวมพลของครอบครัว</li><li>ลงทะเบียนรับการแจ้งเตือนผ่าน LINE Official Account</li></ul></div>
+        <div class="safety-card"><h3>📻 เมื่อได้รับคำเตือน</h3><ul><li>อพยพออกจากพื้นที่เสี่ยงทันทีตามเส้นทางที่กำหนด</li><li>หลีกเลี่ยงการเดินทางผ่านลำห้วยหรือหุบเขาแคบ</li><li>อย่ากลับเข้าพื้นที่จนกว่าจะได้รับสัญญาณปลอดภัยจากเจ้าหน้าที่</li><li>ช่วยเหลือผู้สูงอายุ เด็ก และผู้พิการเป็นลำดับแรก</li></ul></div>
+        <div class="safety-card"><h3>🎒 อุปกรณ์ในกระเป๋าฉุกเฉิน</h3><ul><li>น้ำดื่มสะอาดอย่างน้อย 3 ลิตรต่อคน</li><li>อาหารแห้ง ยาประจำตัว และชุดปฐมพยาบาล</li><li>ไฟฉาย ถ่านสำรอง วิทยุพกพา</li><li>เอกสารสำคัญในถุงกันน้ำ</li><li>โทรศัพท์มือถือและแบตเตอรี่สำรอง</li></ul></div>
+      </div>
+    </div>
+
+    <div class="pub-content" id="pub-about" style="display:none">
+      <div style="max-width:760px;margin:0 auto;padding:28px 24px">
+        <h1 style="font-size:22px;font-weight:700">เกี่ยวกับโครงการ</h1>
+        <p style="font-size:12px;color:var(--muted);margin-top:4px">ระบบเตือนภัยดินถล่มด้วยปัญญาประดิษฐ์ พื้นที่อำเภอเบตง จังหวัดยะลา</p>
+        <div class="card" style="margin-top:16px;line-height:1.8;font-size:13px;color:var(--muted)">
+          <p>อำเภอเบตง จังหวัดยะลา เป็นพื้นที่ภูเขาสูงมีความชันมาก และได้รับผลกระทบจากฝนตกหนักในฤดูมรสุมอย่างต่อเนื่อง ทำให้เกิดเหตุการณ์ดินถล่มซ้ำในหลายพื้นที่ โครงการนี้จัดตั้งขึ้นเพื่อลดความสูญเสียในชีวิตและทรัพย์สินของประชาชน</p>
+          <p style="margin-top:10px">ระบบเชื่อมต่อกับข้อมูลดาวเทียม Sentinel-1 (ความชื้นดิน), Sentinel-2 (ดัชนีพืชพรรณ NDVI และดัชนีความชื้น NDMI), แบบจำลอง DEM (ความชัน) และข้อมูลปริมาณน้ำฝน จากนั้นส่งข้อมูลเข้าสู่แบบจำลอง AI ที่ผ่านการฝึกฝนโดยทีมวิจัย</p>
+        </div>
+        <div class="about-grid">
+          <div class="about-card"><div class="about-icon">🛰️</div><h4>ข้อมูลดาวเทียม</h4><p>Sentinel-1, Sentinel-2 และ DEM จากแหล่งข้อมูลเปิด</p></div>
+          <div class="about-card"><div class="about-icon">🧠</div><h4>แบบจำลอง AI</h4><p>แบบจำลองที่ผ่านการฝึกฝนโดยทีมวิจัยของโครงการ</p></div>
+          <div class="about-card"><div class="about-icon">🗄️</div><h4>ฐานข้อมูล PostgreSQL</h4><p>จัดเก็บประวัติการทำนายและการแจ้งเตือน</p></div>
+          <div class="about-card"><div class="about-icon">👥</div><h4>ผู้ใช้งานหลากหลาย</h4><p>ประชาชนทั่วไป เจ้าหน้าที่ และผู้ดูแลระบบ</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     STAFF APP (เจ้าหน้าที่)
+═══════════════════════════════ -->
+<div class="page" id="page-dashboard">
+  <div class="app-shell">
+    <div class="sidebar">
+      <div class="sidebar-logo">
+        <div class="name">🛡️ เบตง AlertGuard</div>
+        <div class="sub">ระบบเตือนภัยดินถล่ม</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">ภาพรวม</div>
+        <div class="nav-item active" onclick="setNav(this,'staff-dashboard')"><span class="nav-icon">📊</span>แดชบอร์ด</div>
+        <div class="nav-item" onclick="setNav(this,'staff-monitoring')"><span class="nav-icon">🗺️</span>แผนที่เฝ้าระวัง</div>
+        <div class="nav-item" onclick="setNav(this,'staff-history')"><span class="nav-icon">🕐</span>ประวัติการทำนาย</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">การแจ้งเตือน</div>
+        <div class="nav-item" onclick="setNav(this,'staff-lineoa')"><span class="nav-icon">💬</span>จัดการ LINE OA</div>
+        <div class="nav-item" onclick="setNav(this,'staff-reports')"><span class="nav-icon">📄</span>รายงาน</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">ผู้ดูแลระบบ</div>
+        <div class="nav-item" onclick="setNav(this,'staff-users')"><span class="nav-icon">👥</span>จัดการผู้ใช้</div>
+        <div class="nav-item" onclick="setNav(this,'staff-settings')"><span class="nav-icon">⚙️</span>ตั้งค่า</div>
+      </div>
+      <div style="margin-top:auto;padding:16px;border-top:1px solid rgba(255,255,255,0.08)">
+        <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-bottom:8px">เข้าสู่ระบบในนาม</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.8)">เจ้าหน้าที่ ปภ. เบตง</div>
+        <div onclick="showPage('home')" style="margin-top:10px;font-size:12px;color:rgba(255,255,255,0.4);cursor:pointer">← กลับหน้าประชาชน</div>
+      </div>
+    </div>
+
+    <div class="main-area">
+      <div class="topbar">
+        <div class="topbar-title" id="topbar-title">แดชบอร์ดภาพรวม</div>
+        <div class="topbar-right">
+          <div class="status-dot"></div>
+          <div class="status-text">เชื่อมต่อดาวเทียมปกติ · อัปเดตล่าสุด 12 นาทีที่แล้ว</div>
+        </div>
+      </div>
+
+      <!-- DASHBOARD -->
+      <div class="content" id="staff-dashboard">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">พื้นที่เฝ้าระวังทั้งหมด</div><div class="kpi-val" style="color:var(--primary)">8</div><div class="kpi-sub">จุดตรวจ</div></div>
+          <div class="kpi-card"><div class="kpi-label">พื้นที่วิกฤต</div><div class="kpi-val" style="color:var(--critical)">1</div><div class="kpi-sub">ต้องอพยพทันที</div></div>
+          <div class="kpi-card"><div class="kpi-label">พื้นที่เตือนภัย</div><div class="kpi-val" style="color:var(--warning)">2</div><div class="kpi-sub">เฝ้าระวังใกล้ชิด</div></div>
+          <div class="kpi-card"><div class="kpi-label">พื้นที่ปลอดภัย</div><div class="kpi-val" style="color:var(--safe)">5</div><div class="kpi-sub">สถานะปกติ</div></div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">ความชื้นดินเฉลี่ย</div><div class="kpi-val" style="font-size:20px">56%</div><div class="kpi-sub">ทุกจุดตรวจ</div></div>
+          <div class="kpi-card"><div class="kpi-label">ปริมาณฝนรวม 24 ชม.</div><div class="kpi-val" style="font-size:20px">524 มม.</div><div class="kpi-sub">ทุกจุดตรวจ</div></div>
+          <div class="kpi-card"><div class="kpi-label">สถานะระบบ</div><div class="kpi-val" style="font-size:18px;color:var(--safe)">ออนไลน์</div><div class="kpi-sub">เชื่อมต่อดาวเทียมปกติ</div></div>
+          <div class="kpi-card"><div class="kpi-label">อัปเดตล่าสุด</div><div class="kpi-val" style="font-size:16px">12 นาทีที่แล้ว</div><div class="kpi-sub">4 ก.ค. 2569 14:48 น.</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px">
+          <div class="card">
+            <div class="card-title">ปริมาณฝนและความชื้นดิน 24 ชั่วโมง</div>
+            <div class="chart-wrap"><canvas id="chart-area"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-title">การทำนายล่าสุดของ AI</div>
+            <div style="background:#fff5f5;border:1px solid #fecaca;border-radius:8px;padding:14px">
+              <span class="badge badge-critical">🔴 วิกฤต</span>
+              <div style="font-size:15px;font-weight:700;margin-top:8px">หมู่บ้านปิยะมิตร 1</div>
+              <div style="font-size:11px;color:var(--muted)">ตำบลตาเนาะแมเราะ</div>
+              <div style="font-size:38px;font-weight:700;margin:10px 0 4px">82</div>
+              <div style="font-size:11px;color:var(--muted)">คะแนน / 100</div>
+              <div style="font-size:12px;margin-top:6px">ความเชื่อมั่น <b>92%</b></div>
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid #fecaca;font-size:11px;color:var(--muted)">4 ก.ค. 2569 14:48 น.</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">คะแนนความเสี่ยงแต่ละจุดตรวจ</div>
+          <div class="chart-wrap"><canvas id="chart-bar"></canvas></div>
+        </div>
+      </div>
+
+      <!-- MONITORING -->
+      <div class="content" id="staff-monitoring" style="display:none;padding:16px">
+        <div id="map-monitoring" style="height:calc(100vh - 130px);border-radius:12px;border:1px solid var(--border)"></div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="content" id="staff-history" style="display:none">
+        <div class="card">
+          <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+            <input class="form-input" placeholder="🔍 ค้นหาสถานที่..." style="max-width:240px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn btn-blue" style="font-size:12px;padding:6px 12px">ทั้งหมด</button>
+              <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px">วิกฤต</button>
+              <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px">เตือนภัย</button>
+              <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px">เฝ้าระวัง</button>
+              <button class="btn btn-ghost" style="font-size:12px;padding:6px 12px">ปลอดภัย</button>
+            </div>
+            <button class="btn btn-ghost" style="margin-left:auto;font-size:12px" onclick="showToast('กำลังส่งออก CSV...')">ส่งออก CSV</button>
+          </div>
+          <div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border)">
+            <table>
+              <thead><tr><th>วันที่/เวลา</th><th>สถานที่</th><th>ตำบล</th><th>คะแนน</th><th>ระดับ</th><th>ฝน (มม.)</th><th>ความชื้น (%)</th></tr></thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:8px">แสดง 30 จากทั้งหมด 40 รายการ</div>
+        </div>
+      </div>
+
+      <!-- LINE OA -->
+      <div class="content" id="staff-lineoa" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+          <div class="card">
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px">
+              <div style="width:38px;height:38px;background:var(--primary-light);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px">💬</div>
+              <div><div style="font-weight:600">การแจ้งเตือนอัตโนมัติ</div><div style="font-size:11px;color:var(--muted)">ตั้งค่าเกณฑ์การส่งการแจ้งเตือนผ่าน LINE OA</div></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px">
+              <div><div style="font-size:13px;font-weight:500">เปิดการแจ้งเตือนอัตโนมัติ</div><div style="font-size:11px;color:var(--muted)">ส่งข้อความเมื่อคะแนนความเสี่ยงเกินเกณฑ์</div></div>
+              <label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+            </div>
+            <div style="margin-bottom:14px">
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px"><label class="form-label" style="margin:0">เกณฑ์คะแนนความเสี่ยง</label><span style="font-size:18px;font-weight:700;color:var(--primary)" id="slider-val">70</span></div>
+              <div class="slider-wrap"><input type="range" min="0" max="100" step="5" value="70" oninput="document.getElementById('slider-val').textContent=this.value"></div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted)"><span>0 (ปลอดภัย)</span><span>50</span><span>100 (วิกฤต)</span></div>
+            </div>
+            <div style="margin-bottom:10px"><label class="form-label">LINE Channel Access Token</label><input class="form-input" type="password" placeholder="••••••••••••••••"></div>
+            <div style="margin-bottom:14px"><label class="form-label">LINE OA ID</label><input class="form-input" placeholder="@betong-landslide"></div>
+            <button class="btn btn-blue" style="width:100%" onclick="showToast('✅ บันทึกการตั้งค่าเรียบร้อย')">บันทึกการตั้งค่า</button>
+          </div>
+          <div class="card">
+            <div style="font-weight:600;margin-bottom:12px">ทดสอบการส่งข้อความ</div>
+            <div class="mock-msg">🚨 แจ้งเตือนภัยดินถล่ม (ระดับวิกฤต)
+📍 หมู่บ้านปิยะมิตร 1, ตำบลตาเนาะแมเราะ
+📊 คะแนนความเสี่ยง: 82/100
+🕐 เวลา: 4 ก.ค. 2569 14:48 น.
+🗺️ แผนที่: https://maps.google.com/?q=5.7745,101.0721
+
+โปรดเฝ้าระวังและเตรียมพร้อมอพยพ</div>
+            <button class="btn btn-ghost" style="width:100%;margin-top:12px" onclick="showToast('📤 ส่งข้อความทดสอบเรียบร้อย')">📤 ส่งข้อความทดสอบ</button>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-weight:600;margin-bottom:12px">ประวัติการส่งแจ้งเตือน</div>
+          <div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border)">
+            <table>
+              <thead><tr><th>รหัส</th><th>สถานที่</th><th>ระดับ</th><th>คะแนน</th><th>เวลา</th><th>สถานะ</th></tr></thead>
+              <tbody>
+                <tr><td style="font-size:11px;font-family:monospace">ALT-2026-0142</td><td>หมู่บ้านปิยะมิตร 1</td><td><span class="badge badge-critical">วิกฤต</span></td><td style="font-weight:700">82</td><td style="font-size:12px;color:var(--muted)">4 ก.ค. 2569 14:48</td><td style="font-size:12px;color:var(--safe)">✓ ส่งสำเร็จ</td></tr>
+                <tr><td style="font-size:11px;font-family:monospace">ALT-2026-0141</td><td>จุดชมวิวทะเลหมอก</td><td><span class="badge badge-warning">เตือนภัย</span></td><td style="font-weight:700">71</td><td style="font-size:12px;color:var(--muted)">4 ก.ค. 2569 14:42</td><td style="font-size:12px;color:var(--safe)">✓ ส่งสำเร็จ</td></tr>
+                <tr><td style="font-size:11px;font-family:monospace">ALT-2026-0140</td><td>บ้านกม.32</td><td><span class="badge badge-warning">เตือนภัย</span></td><td style="font-weight:700">68</td><td style="font-size:12px;color:var(--muted)">4 ก.ค. 2569 14:35</td><td style="font-size:12px;color:var(--safe)">✓ ส่งสำเร็จ</td></tr>
+                <tr><td style="font-size:11px;font-family:monospace">ALT-2026-0139</td><td>น้ำตกเฉลิมพระเกียรติ</td><td><span class="badge badge-watch">เฝ้าระวัง</span></td><td style="font-weight:700">58</td><td style="font-size:12px;color:var(--muted)">4 ก.ค. 2569 14:38</td><td style="font-size:12px;color:var(--safe)">✓ ส่งสำเร็จ</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPORTS -->
+      <div class="content" id="staff-reports" style="display:none">
+        <div style="display:grid;grid-template-columns:340px 1fr;gap:14px">
+          <div class="card">
+            <div style="font-weight:600;margin-bottom:14px">สร้างรายงาน</div>
+            <div style="margin-bottom:10px"><label class="form-label">ประเภทรายงาน</label><select class="form-select"><option>รายงานสรุปรายวัน</option><option>รายงานสรุปรายสัปดาห์</option><option>รายงานสรุปรายเดือน</option><option>รายงานพื้นที่เสี่ยงภัย</option></select></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+              <div><label class="form-label">วันที่เริ่ม</label><input type="date" class="form-input"></div>
+              <div><label class="form-label">วันที่สิ้นสุด</label><input type="date" class="form-input"></div>
+            </div>
+            <div style="margin-bottom:14px"><label class="form-label">พื้นที่</label><select class="form-select"><option>ทั้งอำเภอเบตง</option><option>ตำบลเบตง</option><option>ตำบลอัยเยอร์เวง</option><option>ตำบลตาเนาะแมเราะ</option><option>ตำบลยะรม</option></select></div>
+            <button class="btn btn-blue" style="width:100%" onclick="showToast('📊 กำลังสร้างรายงาน...')">📅 สร้างรายงาน</button>
+          </div>
+          <div style="display:grid;gap:12px;align-content:start">
+            <div class="card">
+              <div style="font-weight:600;margin-bottom:12px">ส่งออกข้อมูล</div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+                <button onclick="showToast('📊 กำลังส่งออก Excel')" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;cursor:pointer;text-align:center;font-family:'Sarabun',sans-serif;font-size:13px;transition:.15s" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'"><div style="font-size:22px;margin-bottom:6px">📊</div>Excel (.xlsx)</button>
+                <button onclick="showToast('📋 กำลังส่งออก CSV')" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;cursor:pointer;text-align:center;font-family:'Sarabun',sans-serif;font-size:13px;transition:.15s" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'"><div style="font-size:22px;margin-bottom:6px">📋</div>CSV (.csv)</button>
+                <button onclick="showToast('📄 กำลังส่งออก PDF')" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;cursor:pointer;text-align:center;font-family:'Sarabun',sans-serif;font-size:13px;transition:.15s" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'"><div style="font-size:22px;margin-bottom:6px">📄</div>PDF (.pdf)</button>
+              </div>
+            </div>
+            <div class="card">
+              <div style="font-weight:600;margin-bottom:12px">รายงานที่สร้างล่าสุด</div>
+              <div style="border-bottom:1px solid var(--border);padding:10px 0;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:13px;font-weight:500">รายงานสรุปประจำเดือน กรกฎาคม 2569</div><div style="font-size:11px;color:var(--muted)">3 ก.ค. 2569</div></div><button class="btn btn-ghost" style="font-size:12px" onclick="showToast('⬇️ กำลังดาวน์โหลด...')">ดาวน์โหลด</button></div>
+              <div style="border-bottom:1px solid var(--border);padding:10px 0;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:13px;font-weight:500">รายงานพื้นที่เสี่ยงภัย ตำบลอัยเยอร์เวง</div><div style="font-size:11px;color:var(--muted)">1 ก.ค. 2569</div></div><button class="btn btn-ghost" style="font-size:12px" onclick="showToast('⬇️ กำลังดาวน์โหลด...')">ดาวน์โหลด</button></div>
+              <div style="padding:10px 0;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:13px;font-weight:500">รายงานประวัติการแจ้งเตือน สัปดาห์ที่ 26</div><div style="font-size:11px;color:var(--muted)">30 มิ.ย. 2569</div></div><button class="btn btn-ghost" style="font-size:12px" onclick="showToast('⬇️ กำลังดาวน์โหลด...')">ดาวน์โหลด</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS -->
+      <div class="content" id="staff-users" style="display:none">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div style="font-weight:600">รายชื่อผู้ใช้งานระบบ</div>
+            <button class="btn btn-blue" onclick="showToast('➕ เปิดฟอร์มเพิ่มผู้ใช้')">+ เพิ่มผู้ใช้</button>
+          </div>
+          <div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border)">
+            <table>
+              <thead><tr><th>ชื่อ</th><th>อีเมล</th><th>บทบาท</th><th>สถานะ</th><th>เข้าสู่ระบบล่าสุด</th><th></th></tr></thead>
+              <tbody>
+                <tr><td style="font-weight:500">นายสมชาย เจ้าหน้าที่</td><td style="color:var(--muted)">somchai@betong.go.th</td><td><span class="badge" style="background:#ede9fe;color:#6d28d9">เจ้าหน้าที่</span></td><td><span style="color:var(--safe);font-size:12px">● ออนไลน์</span></td><td style="font-size:12px;color:var(--muted)">วันนี้ 09:15</td><td><button class="btn btn-ghost" style="font-size:11px" onclick="showToast('✏️ แก้ไขผู้ใช้')">แก้ไข</button></td></tr>
+                <tr><td style="font-weight:500">นางสมศรี ผู้ดูแลระบบ</td><td style="color:var(--muted)">somsri@betong.go.th</td><td><span class="badge" style="background:#fee2e2;color:#b91c1c">แอดมิน</span></td><td><span style="color:var(--safe);font-size:12px">● ออนไลน์</span></td><td style="font-size:12px;color:var(--muted)">วันนี้ 08:30</td><td><button class="btn btn-ghost" style="font-size:11px" onclick="showToast('✏️ แก้ไขผู้ใช้')">แก้ไข</button></td></tr>
+                <tr><td style="font-weight:500">นายประสิทธิ์ สังเกตการณ์</td><td style="color:var(--muted)">prasit@betong.go.th</td><td><span class="badge" style="background:#dbeafe;color:#1d4ed8">ผู้สังเกตการณ์</span></td><td><span style="color:var(--muted);font-size:12px">○ ออฟไลน์</span></td><td style="font-size:12px;color:var(--muted)">เมื่อวาน 16:45</td><td><button class="btn btn-ghost" style="font-size:11px" onclick="showToast('✏️ แก้ไขผู้ใช้')">แก้ไข</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="content" id="staff-settings" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div class="card">
+            <div style="font-weight:600;margin-bottom:14px">⚙️ การตั้งค่าระบบ</div>
+            <div style="margin-bottom:12px"><label class="form-label">ชื่อระบบ</label><input class="form-input" value="ระบบเตือนภัยดินถล่ม อำเภอเบตง"></div>
+            <div style="margin-bottom:12px"><label class="form-label">ความถี่อัปเดตข้อมูล (นาที)</label><input class="form-input" type="number" value="15"></div>
+            <div style="margin-bottom:12px"><label class="form-label">เกณฑ์วิกฤต (คะแนน)</label><input class="form-input" type="number" value="75"></div>
+            <div style="margin-bottom:14px"><label class="form-label">เกณฑ์เตือนภัย (คะแนน)</label><input class="form-input" type="number" value="60"></div>
+            <button class="btn btn-blue" style="width:100%" onclick="showToast('✅ บันทึกการตั้งค่าเรียบร้อย')">บันทึกการตั้งค่า</button>
+          </div>
+          <div class="card">
+            <div style="font-weight:600;margin-bottom:14px">🛰️ การเชื่อมต่อดาวเทียม</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px"><div><div style="font-size:13px;font-weight:500">Sentinel-1 (SAR)</div><div style="font-size:11px;color:var(--safe)">● เชื่อมต่อปกติ</div></div><span class="badge badge-safe">เชื่อมต่อ</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px"><div><div style="font-size:13px;font-weight:500">Sentinel-2 (NDVI/NDMI)</div><div style="font-size:11px;color:var(--safe)">● เชื่อมต่อปกติ</div></div><span class="badge badge-safe">เชื่อมต่อ</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);border-radius:8px;padding:12px"><div><div style="font-size:13px;font-weight:500">ข้อมูลปริมาณฝน TMD</div><div style="font-size:11px;color:var(--watch)">● ล่าช้า 3 นาที</div></div><span class="badge badge-watch">ล่าช้า</span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───
+const locations = [
+  { id:'BTG-001', name:'หมู่บ้านปิยะมิตร 1', sub:'ตำบลตาเนาะแมเราะ', lat:5.7745, lng:101.0721, score:82, level:'critical', moisture:78, rain:145 },
+  { id:'BTG-002', name:'บ้านกม.32 เบตง-ยะลา', sub:'ตำบลอัยเยอร์เวง', lat:5.8462, lng:101.1234, score:68, level:'warning', moisture:66, rain:98 },
+  { id:'BTG-003', name:'จุดชมวิวทะเลหมอก', sub:'ตำบลอัยเยอร์เวง', lat:5.9012, lng:101.1567, score:71, level:'warning', moisture:71, rain:112 },
+  { id:'BTG-004', name:'หมู่บ้านจุฬาภรณ์ 10', sub:'ตำบลอัยเยอร์เวง', lat:5.8891, lng:101.0987, score:45, level:'watch', moisture:52, rain:62 },
+  { id:'BTG-005', name:'อำเภอเบตง (ตัวเมือง)', sub:'ตำบลเบตง', lat:5.7745, lng:101.0715, score:22, level:'safe', moisture:38, rain:34 },
+  { id:'BTG-006', name:'น้ำตกเฉลิมพระเกียรติ ร.9', sub:'ตำบลอัยเยอร์เวง', lat:5.9345, lng:101.1789, score:58, level:'watch', moisture:61, rain:85 },
+  { id:'BTG-007', name:'บ้านนากอ', sub:'ตำบลยะรม', lat:5.8123, lng:101.0456, score:35, level:'safe', moisture:44, rain:48 },
+  { id:'BTG-008', name:'ด่านชายแดนเบตง', sub:'ตำบลเบตง', lat:5.7621, lng:101.0523, score:28, level:'safe', moisture:40, rain:40 },
+];
+
+const riskColor = { safe:'#16a34a', watch:'#ca8a04', warning:'#ea580c', critical:'#dc2626' };
+const riskLabel = { safe:'ปลอดภัย', watch:'เฝ้าระวัง', warning:'เตือนภัย', critical:'วิกฤต' };
+const badgeClass = { safe:'badge-safe', watch:'badge-watch', warning:'badge-warning', critical:'badge-critical' };
+
+// ─── MAPS ───
+let mapsInit = {};
+function initMap(id, center, zoom, small) {
+  if (mapsInit[id]) return;
+  mapsInit[id] = true;
+  const map = L.map(id, { center, zoom, scrollWheelZoom: !small, zoomControl: true });
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '© Esri'
+  }).addTo(map);
+  locations.forEach(loc => {
+    const r = 10 + loc.score / 8;
+    const m = L.circleMarker([loc.lat, loc.lng], {
+      color: 'white', weight: 2,
+      fillColor: riskColor[loc.level], fillOpacity: 0.88, radius: r
+    }).addTo(map);
+    m.bindPopup(`
+      <div style="font-family:'Sarabun',sans-serif;min-width:220px;padding:4px">
+        <div style="font-size:13px;font-weight:700">${loc.name}</div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:8px">${loc.sub}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <span style="background:${riskColor[loc.level]}22;color:${riskColor[loc.level]};padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700">${riskLabel[loc.level]}</span>
+          <span style="font-size:22px;font-weight:700;color:${riskColor[loc.level]}">${loc.score}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px">
+          <div>ความชื้นดิน: <b>${loc.moisture}%</b></div>
+          <div>ปริมาณฝน: <b>${loc.rain} มม.</b></div>
+        </div>
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}" target="_blank"
+           style="display:block;margin-top:8px;text-align:center;background:#1e4d7b;color:white;padding:5px;border-radius:6px;font-size:11px;text-decoration:none">
+          นำทาง Google Maps →
+        </a>
+      </div>
+    `);
+  });
+  // Legend
+  const legend = L.control({ position: 'bottomleft' });
+  legend.onAdd = () => {
+    const d = L.DomUtil.create('div');
+    d.style.cssText = 'background:white;padding:10px;border-radius:8px;font-family:Sarabun,sans-serif;font-size:12px;border:1px solid #e2e8f0;box-shadow:0 2px 8px rgba(0,0,0,0.1)';
+    d.innerHTML = '<b style="display:block;margin-bottom:6px">ระดับความเสี่ยง</b>' +
+      Object.entries(riskColor).map(([k,c]) =>
+        `<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px"><span style="width:10px;height:10px;background:${c};border-radius:50%;display:inline-block;border:2px solid white;box-shadow:0 0 0 1px ${c}"></span>${riskLabel[k]}</div>`
+      ).join('');
+    return d;
+  };
+  legend.addTo(map);
+}
+
+// ─── NAVIGATION ───
+let currentPubPage = 'home';
+let currentStaffPage = 'staff-dashboard';
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  if (name === 'home') {
+    document.getElementById('page-home').classList.add('active');
+    setTimeout(() => initMap('map-home', [5.83, 101.1], 11, true), 100);
+  } else {
+    document.getElementById('page-dashboard').classList.add('active');
+    setTimeout(() => {
+      initMap('map-monitoring', [5.83, 101.1], 11, false);
+      initCharts();
+    }, 100);
+  }
+}
+
+function showPublicPage(name) {
+  ['home','warnings','map','safety','about'].forEach(p => {
+    document.getElementById('pub-'+p).style.display = p === name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.pub-link').forEach((el, i) => {
+    const pages = ['home','warnings','safety','about'];
+    el.classList.toggle('active', pages[i] === name);
+  });
+  currentPubPage = name;
+  if (name === 'home') setTimeout(() => initMap('map-home', [5.83, 101.1], 11, true), 100);
+  if (name === 'map') setTimeout(() => initMap('map-full', [5.83, 101.1], 12, false), 100);
+}
+
+function setNav(el, section) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.content').forEach(c => c.style.display = 'none');
+  document.getElementById(section).style.display = '';
+  const titles = {
+    'staff-dashboard': 'แดชบอร์ดภาพรวม',
+    'staff-monitoring': 'แผนที่เฝ้าระวังสด',
+    'staff-history': 'ประวัติการทำนาย',
+    'staff-lineoa': 'จัดการ LINE Official Account',
+    'staff-reports': 'รายงานและสถิติ',
+    'staff-users': 'จัดการผู้ใช้งาน',
+    'staff-settings': 'ตั้งค่าระบบ',
+  };
+  document.getElementById('topbar-title').textContent = titles[section] || '';
+  if (section === 'staff-monitoring') setTimeout(() => initMap('map-monitoring', [5.83, 101.1], 11, false), 100);
+}
+
+// ─── CHARTS ───
+let chartsBuilt = false;
+function initCharts() {
+  if (chartsBuilt) return;
+  chartsBuilt = true;
+
+  const areaCtx = document.getElementById('chart-area');
+  if (areaCtx) {
+    new Chart(areaCtx, {
+      type: 'line',
+      data: {
+        labels: ['00:00','03:00','06:00','09:00','12:00','15:00','18:00','21:00'],
+        datasets: [
+          { label:'ฝน (มม.)', data:[2,5,12,22,35,28,18,8], borderColor:'#1e4d7b', backgroundColor:'rgba(30,77,123,0.1)', tension:.4, fill:true },
+          { label:'ความชื้น (%)', data:[45,48,54,61,68,72,70,66], borderColor:'#0891b2', backgroundColor:'rgba(8,145,178,0.08)', tension:.4, fill:true }
+        ]
+      },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'top', labels:{ font:{ family:'Sarabun' } } } }, scales:{ y:{ grid:{ color:'#f1f5f9' } }, x:{ grid:{ color:'#f1f5f9' } } } }
+    });
+  }
+
+  const barCtx = document.getElementById('chart-bar');
+  if (barCtx) {
+    new Chart(barCtx, {
+      type: 'bar',
+      data: {
+        labels: locations.map(l => l.id),
+        datasets: [{ label:'คะแนนความเสี่ยง', data: locations.map(l => l.score), backgroundColor: locations.map(l => riskColor[l.level]+'cc'), borderRadius:6 }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ y:{ max:100, grid:{ color:'#f1f5f9' } }, x:{ grid:{ color:'#f1f5f9' } } } }
+    });
+  }
+}
+
+// ─── HISTORY TABLE ───
+function buildHistory() {
+  const tbody = document.getElementById('history-tbody');
+  if (!tbody) return;
+  const rows = [];
+  locations.forEach((l, i) => {
+    for (let j = 0; j < 5; j++) {
+      const score = Math.max(0, Math.min(100, Math.round(l.score + (Math.random()-.5)*15)));
+      const d = new Date(Date.now() - (j+1)*3600000*(i+1));
+      const fmt = new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Bangkok'}).format(d);
+      rows.push(`<tr>
+        <td style="font-size:11px;color:var(--muted);white-space:nowrap">${fmt}</td>
+        <td style="font-weight:500">${l.name}</td>
+        <td style="font-size:11px;color:var(--muted)">${l.sub}</td>
+        <td style="font-weight:700;text-align:right">${score}</td>
+        <td><span class="badge ${badgeClass[l.level]}">${riskLabel[l.level]}</span></td>
+        <td style="text-align:right">${Math.round(l.rain+(Math.random()-.5)*20)}</td>
+        <td style="text-align:right">${Math.round(l.moisture+(Math.random()-.5)*10)}</td>
+      </tr>`);
+    }
+  });
+  tbody.innerHTML = rows.slice(0,30).join('');
+}
+
+// ─── TOAST ───
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ─── INIT ───
+window.onload = () => {
+  initMap('map-home', [5.83, 101.1], 11, true);
+  buildHistory();
+};
+</script>
+</body>
+</html>

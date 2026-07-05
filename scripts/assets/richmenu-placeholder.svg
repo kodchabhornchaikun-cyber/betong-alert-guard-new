@@ -1,0 +1,52 @@
+<svg width="2500" height="843" viewBox="0 0 2500 843" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="g3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16a34a"/>
+      <stop offset="1" stop-color="#14532d"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="834" height="843" fill="url(#g1)"/>
+  <rect x="834" y="0" width="833" height="843" fill="url(#g2)"/>
+  <rect x="1667" y="0" width="833" height="843" fill="url(#g3)"/>
+  <rect x="832" y="0" width="4" height="843" fill="#ffffff" opacity="0.35"/>
+  <rect x="1665" y="0" width="4" height="843" fill="#ffffff" opacity="0.35"/>
+
+  <!-- Button 1: map pin icon -->
+  <g transform="translate(417,300)">
+    <path d="M0,-110 C60,-110 105,-65 105,-8 C105,55 40,130 0,180 C-40,130 -105,55 -105,-8 C-105,-65 -60,-110 0,-110 Z"
+          fill="#ffffff"/>
+    <circle cx="0" cy="-8" r="42" fill="#1e3a8a"/>
+  </g>
+  <text x="417" y="530" text-anchor="middle" font-family="Leelawadee UI, Tahoma, Noto Sans Thai, sans-serif" font-size="54" font-weight="700" fill="#ffffff">แผนที่จุดเสี่ยงภัย</text>
+  <text x="417" y="600" text-anchor="middle" font-family="Leelawadee UI, Tahoma, Noto Sans Thai, sans-serif" font-size="38" fill="#dbeafe">(เรียลไทม์)</text>
+
+  <!-- Button 2: gauge / warning icon -->
+  <g transform="translate(1250,300)">
+    <path d="M-110,20 A110,110 0 0 1 110,20" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round"/>
+    <path d="M0,20 L60,-70" stroke="#ffffff" stroke-width="16" stroke-linecap="round"/>
+    <circle cx="0" cy="20" r="16" fill="#ffffff"/>
+  </g>
+  <text x="1250" y="530" text-anchor="middle" font-family="Leelawadee UI, Tahoma, Noto Sans Thai, sans-serif" font-size="54" font-weight="700" fill="#ffffff">เช็กระดับความเสี่ยง</text>
+  <text x="1250" y="600" text-anchor="middle" font-family="Leelawadee UI, Tahoma, Noto Sans Thai, sans-serif" font-size="38" fill="#fef3c7">วันนี้</text>
+
+  <!-- Button 3: life-ring icon -->
+  <g transform="translate(2083,300)">
+    <circle cx="0" cy="0" r="95" fill="none" stroke="#ffffff" stroke-width="30"/>
+    <circle cx="0" cy="0" r="40" fill="none" stroke="#ffffff" stroke-width="14"/>
+    <line x1="-95" y1="0" x2="-40" y2="0" stroke="#14532d" stroke-width="14"/>
+    <line x1="95" y1="0" x2="40" y2="0" stroke="#14532d" stroke-width="14"/>
+    <line x1="0" y1="-95" x2="0" y2="-40" stroke="#14532d" stroke-width="14"/>
+    <line x1="0" y1="95" x2="0" y2="40" stroke="#14532d" stroke-width="14"/>
+  </g>
+  <text x="2083" y="530" text-anchor="middle" font-family="Leelawadee UI, Tahoma, Noto Sans Thai, sans-serif" font-size="54" font-weight="700" fill="#ffffff">คู่มือเอาตัวรอด</text>
+  <text x="2083" y="600" text-anchor="middle" font-family="Leelawadee UI, Tahoma, Noto Sans Thai, sans-serif" font-size="38" fill="#dcfce7">จากดินสไลด์</text>
+</svg>
